@@ -1,0 +1,232 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc(request.auth.uid).data.role == 'admin';
+    }
+
+    function isTeacher() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc(request.auth.uid).data.role == 'teacher';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isNotSuspended() {
+      return isSignedIn()
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || userDoc(request.auth.uid).data.accountStatus != 'suspended');
+    }
+
+    function suspensionFieldsUnchanged() {
+      return request.resource.data.get('accountStatus', 'active') == resource.data.get('accountStatus', 'active')
+        && request.resource.data.get('suspensionReason', '') == resource.data.get('suspensionReason', '')
+        && request.resource.data.get('suspensionStartDate', '') == resource.data.get('suspensionStartDate', '')
+        && request.resource.data.get('suspensionEndDate', '') == resource.data.get('suspensionEndDate', '')
+        && request.resource.data.get('suspensionAdminRemark', '') == resource.data.get('suspensionAdminRemark', '')
+        && request.resource.data.get('suspendedAt', '') == resource.data.get('suspendedAt', '')
+        && request.resource.data.get('suspendedBy', '') == resource.data.get('suspendedBy', '')
+        && request.resource.data.get('suspensionHistory', []) == resource.data.get('suspensionHistory', []);
+    }
+
+    // Users collection: users can read/update their own profile (except role & suspension fields).
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'student';
+      allow update: if (isOwner(userId)
+          && request.resource.data.role == resource.data.role
+          && suspensionFieldsUnchanged()
+          && (resource.data.role != 'student' || (
+            request.resource.data.get('department', '') == resource.data.get('department', '')
+            && request.resource.data.get('engineeringYear', '') == resource.data.get('engineeringYear', '')
+            && request.resource.data.get('semester', '') == resource.data.get('semester', '')
+            && request.resource.data.get('division', '') == resource.data.get('division', '')
+            && request.resource.data.get('rollNumber', '') == resource.data.get('rollNumber', '')
+          ))
+          && (resource.data.role != 'teacher' || (
+            request.resource.data.get('department', '') == resource.data.get('department', '')
+            && request.resource.data.get('engineeringYear', '') == resource.data.get('engineeringYear', '')
+            && request.resource.data.get('semester', '') == resource.data.get('semester', '')
+            && request.resource.data.get('subjects', []) == resource.data.get('subjects', [])
+          )))
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Digital Notice Board: signed-in users & public landing can read; only admins write.
+    match /notices/{noticeId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Events: readable by everyone; admins full access; teachers create & edit/delete only their own.
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if isAdmin() || (isTeacher() && isNotSuspended() && request.resource.data.createdBy == request.auth.uid);
+      allow update: if isAdmin() || (isTeacher() && isNotSuspended() && resource.data.createdBy == request.auth.uid && request.resource.data.createdBy == resource.data.createdBy);
+      allow delete: if isAdmin() || (isTeacher() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // Event registrations: deterministic ID `${eventId}_${userId}` prevents duplicates.
+    match /registrations/{regId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isNotSuspended()
+        && request.resource.data.userId == request.auth.uid
+        && regId == request.resource.data.eventId + '_' + request.auth.uid;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin();
+    }
+
+    // Smart Lost & Found: readable by signed-in users; owner or admin can update/delete.
+    // Note: Keep private phone numbers out of public documents; use contactMethod hint only.
+    match /lostFoundReports/{reportId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin() || (
+        isTeacher()
+        && isNotSuspended()
+        && request.resource.data.createdBy == resource.data.createdBy
+      ) || (
+        isSignedIn()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+      );
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // SOS Emergency Demo Requests: owner can create & view own; only admins can view all & update status.
+    match /sosRequests/{sosId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Submitted'
+        && request.resource.data.isDemo == true;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // PDF Analysis History: strictly private to owner or admin.
+    match /analysisHistory/{historyId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Leave Applications: students read/create/update only their own (cannot approve/reject);
+    // teachers read/review only applications in their assigned department (cannot edit original fields);
+    // admins retain full access.
+    match /leaveApplications/{leaveId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.studentId == request.auth.uid)
+        || (isTeacher() && resource.data.department == userDoc(request.auth.uid).data.department);
+      allow create: if isSignedIn()
+        && isNotSuspended()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'Pending';
+      allow update: if isAdmin() || (
+        isTeacher()
+        && isNotSuspended()
+        && resource.data.department == userDoc(request.auth.uid).data.department
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewerRemark', 'adminRemark', 'reviewedAt', 'reviewedBy', 'reviewedByRole'
+        ])
+        && request.resource.data.status in ['Pending', 'Approved', 'Rejected']
+      ) || (
+        isSignedIn()
+        && resource.data.studentId == request.auth.uid
+        && resource.data.status == 'Pending'
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.adminRemark == resource.data.adminRemark
+        && request.resource.data.reviewedAt == resource.data.reviewedAt
+        && request.resource.data.reviewedBy == resource.data.reviewedBy
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Teacher Leave Applications: teachers create/read only their own; only admins review/approve/reject.
+    match /teacherLeaveApplications/{leaveId} {
+      allow read: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isTeacher()
+        && isNotSuspended()
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.status == 'Pending';
+      allow update: if isAdmin() || (
+        isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && resource.data.status == 'Pending'
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.adminRemark == resource.data.adminRemark
+        && request.resource.data.reviewedAt == resource.data.reviewedAt
+        && request.resource.data.reviewedBy == resource.data.reviewedBy
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Student Marks: teachers manage marks only for their assigned subjects; students read only their own.
+    match /studentMarks/{markId} {
+      allow read: if isAdmin()
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && resource.data.studentRollNumber == userDoc(request.auth.uid).data.rollNumber);
+      allow create: if isAdmin() || (
+        isTeacher()
+        && isNotSuspended()
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.subject in userDoc(request.auth.uid).data.subjects
+      );
+      allow update: if isAdmin() || (
+        isTeacher()
+        && isNotSuspended()
+        && resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.subject in userDoc(request.auth.uid).data.subjects
+      );
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // Subject-Specific Notices: teachers create/edit/delete only for their assigned subjects.
+    match /subjectNotices/{noticeId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || (
+        isTeacher()
+        && isNotSuspended()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.subject in userDoc(request.auth.uid).data.subjects
+      );
+      allow update: if isAdmin() || (
+        isTeacher()
+        && isNotSuspended()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.subject in userDoc(request.auth.uid).data.subjects
+      );
+      allow delete: if isAdmin() || (isTeacher() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // Class Teacher Assignments: admins full access; teachers read only their own active assignments.
+    match /classTeacherAssignments/{assignmentId} {
+      allow read: if isAdmin()
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid && resource.data.status == 'active');
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

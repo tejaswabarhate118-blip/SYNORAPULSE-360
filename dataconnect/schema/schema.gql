@@ -1,0 +1,34 @@
+type User @table {
+  email: String!
+  createdAt: Timestamp!
+  displayName: String
+  avatarUrl: String
+}
+
+type Folder @table {
+  name: String!
+  user: User!
+}
+
+type Note @table {
+  title: String!
+  content: String!
+  user: User!
+  folder: Folder
+  updatedAt: Timestamp
+}
+
+type Link @table {
+  sourceNote: Note!
+  targetNote: Note!
+}
+
+type Tag @table {
+  name: String!
+  colorCode: String
+}
+
+type NoteTag @table {
+  note: Note!
+  tag: Tag!
+}

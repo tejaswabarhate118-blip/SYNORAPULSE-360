@@ -1,0 +1,99 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isTeacher() {
+      return isSignedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isPdfOrImage() {
+      return request.resource.contentType == 'application/pdf' || isImage();
+    }
+
+    function underLimitMB(mb) {
+      return request.resource.size < mb * 1024 * 1024;
+    }
+
+    // Lost & Found item photos (max 5 MB, images only)
+    match /lost-found/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && isImage()
+        && underLimitMB(5);
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Notice attachments (admin upload, public read, max 10 MB)
+    match /notices/{fileName} {
+      allow read: if true;
+      allow write, delete: if isAdmin() && isPdfOrImage() && underLimitMB(10);
+    }
+
+    // Event posters (admin or teacher upload, public read, max 5 MB)
+    match /events/{fileName} {
+      allow read: if true;
+      allow write: if (isAdmin() || isTeacher()) && isImage() && underLimitMB(5);
+      allow delete: if isAdmin() || isTeacher();
+    }
+
+    // Uploaded PYQ PDFs (owner or admin only, max 10 MB)
+    match /pyq-uploads/{userId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.contentType == 'application/pdf'
+        && underLimitMB(10);
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Leave application supporting documents (owner or admin only, PDF/JPG/JPEG/PNG, max 10 MB)
+    match /leave-documents/{userId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && (
+          request.resource.contentType == 'application/pdf'
+          || request.resource.contentType.matches('image/(jpeg|jpg|png)')
+        )
+        && underLimitMB(10);
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Teacher leave supporting documents (owner or admin only, PDF/JPG/JPEG/PNG, max 10 MB)
+    match /teacher-leave-documents/{userId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && (
+          request.resource.contentType == 'application/pdf'
+          || request.resource.contentType.matches('image/(jpeg|jpg|png)')
+        )
+        && underLimitMB(10);
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Subject notice attachments (teacher or admin upload, signed-in read, max 10 MB)
+    match /subject-notices/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if (isAdmin() || (isTeacher() && request.auth.uid == userId))
+        && isPdfOrImage()
+        && underLimitMB(10);
+      allow delete: if isAdmin() || (isTeacher() && request.auth.uid == userId);
+    }
+  }
+}

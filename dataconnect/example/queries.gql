@@ -1,0 +1,137 @@
+mutation CreateUser($data: User_Data!) @auth(level: USER) {
+  user_insert(data: $data)
+}
+
+mutation UpdateUser($data: User_Data!) @auth(level: USER) {
+  user_update(key: {id_expr: "auth.uid"}, data: $data)
+}
+
+mutation DeleteUser @auth(level: USER) {
+  user_delete(key: {id_expr: "auth.uid"})
+}
+
+query GetUser @auth(level: USER) {
+  user(key: {id_expr: "auth.uid"}) {
+    email
+    displayName
+    avatarUrl
+  }
+}
+
+query ListUsers @auth(level: PUBLIC, insecureReason: "Publicly listing users is part of the application design.") {
+  users {
+    email
+    displayName
+  }
+}
+
+mutation CreateFolder($data: Folder_Data!) @auth(level: USER) {
+  folder_insert(data: {userId_expr: "auth.uid", name: $data.name})
+}
+
+mutation UpdateFolder($id: UUID!, $data: Folder_Data!) @auth(level: USER) {
+  folder_update(key: {id: $id}, data: $data)
+}
+
+mutation DeleteFolder($id: UUID!) @auth(level: USER) {
+  folder_delete(key: {id: $id})
+}
+
+query GetFolder($id: UUID!) @auth(level: USER) {
+  folder(key: {id: $id}) {
+    name
+    user { email }
+  }
+}
+
+query ListFolders @auth(level: USER) {
+  folders(where: {userId: {eq_expr: "auth.uid"}}) {
+    name
+  }
+}
+
+mutation CreateNote($data: Note_Data!) @auth(level: USER) {
+  note_insert(data: {userId_expr: "auth.uid", title: $data.title, content: $data.content})
+}
+
+mutation UpdateNote($id: UUID!, $data: Note_Data!) @auth(level: USER) {
+  note_update(key: {id: $id}, data: $data)
+}
+
+mutation DeleteNote($id: UUID!) @auth(level: USER) {
+  note_delete(key: {id: $id})
+}
+
+query GetNote($id: UUID!) @auth(level: USER) {
+  note(key: {id: $id}) {
+    title
+    content
+  }
+}
+
+query ListNotes @auth(level: USER) {
+  notes(where: {userId: {eq_expr: "auth.uid"}}) {
+    title
+  }
+}
+
+mutation CreateLink($data: Link_Data!) @auth(level: USER) {
+  link_insert(data: $data)
+}
+
+mutation DeleteLink($id: UUID!) @auth(level: USER) {
+  link_delete(key: {id: $id})
+}
+
+query GetLink($id: UUID!) @auth(level: USER) {
+  link(key: {id: $id}) {
+    sourceNote { title }
+    targetNote { title }
+  }
+}
+
+query ListLinks @auth(level: USER) {
+  links {
+    id
+  }
+}
+
+mutation CreateTag($data: Tag_Data!) @auth(level: USER) {
+  tag_insert(data: $data)
+}
+
+mutation UpdateTag($id: UUID!, $data: Tag_Data!) @auth(level: USER) {
+  tag_update(key: {id: $id}, data: $data)
+}
+
+mutation DeleteTag($id: UUID!) @auth(level: USER) {
+  tag_delete(key: {id: $id})
+}
+
+query GetTag($id: UUID!) @auth(level: USER) {
+  tag(key: {id: $id}) {
+    name
+    colorCode
+  }
+}
+
+query ListTags @auth(level: PUBLIC, insecureReason: "Tags are globally shared metadata for notes.") {
+  tags {
+    name
+  }
+}
+
+mutation CreateNoteTag($data: NoteTag_Data!) @auth(level: USER) {
+  noteTag_insert(data: $data)
+}
+
+mutation DeleteNoteTag($id: UUID!) @auth(level: USER) {
+  noteTag_delete(key: {id: $id})
+}
+
+query ListNoteTags @auth(level: USER) {
+  noteTags {
+    note { title }
+    tag { name }
+  }
+}

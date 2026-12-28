@@ -21,3 +21,4 @@ backend/.env
 .idea/
 *.log
 npm-debug.log*
+backend/service-account.json

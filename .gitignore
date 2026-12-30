@@ -12,8 +12,20 @@ dist-ssr/
 # Environment variables
 .env
 .env.local
+.env.production
 .env.*.local
 backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Firebase & private keys (never commit credentials)
+.firebase/
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+*.crt
 
 # OS & Editor files
 .DS_Store

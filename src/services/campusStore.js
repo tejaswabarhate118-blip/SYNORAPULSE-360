@@ -13,22 +13,7 @@ import {
   onSnapshot,
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../firebase/config';
-
-const UPLOAD_API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_ANALYZER_API_URL ||
-  'http://127.0.0.1:8000'
-).replace(/\/+$/, '');
-
-function getUploadCandidateUrls() {
-  const candidates = [UPLOAD_API_BASE];
-  if (UPLOAD_API_BASE.includes('localhost')) {
-    candidates.push(UPLOAD_API_BASE.replace('localhost', '127.0.0.1'));
-  } else if (UPLOAD_API_BASE.includes('127.0.0.1')) {
-    candidates.push(UPLOAD_API_BASE.replace('127.0.0.1', 'localhost'));
-  }
-  return Array.from(new Set(candidates));
-}
+import { getApiCandidateUrls, requireApiBaseUrl } from './apiConfig';
 import {
   SEED_NOTICES,
   SEED_EVENTS,
@@ -73,8 +58,9 @@ export async function uploadFile(file, pathPrefix = 'uploads', onProgress) {
   if (!file) return { url: '', name: '' };
 
   if (isFirebaseConfigured && auth?.currentUser) {
+    const apiBase = requireApiBaseUrl();
     const token = await auth.currentUser.getIdToken();
-    const candidates = getUploadCandidateUrls();
+    const candidates = getApiCandidateUrls(apiBase);
     let lastError = null;
 
     for (const base of candidates) {

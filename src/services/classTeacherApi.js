@@ -1,10 +1,5 @@
 import { auth, isFirebaseConfigured } from '../firebase/config';
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_ANALYZER_API_URL ||
-  'http://localhost:8000'
-).replace(/\/+$/, '');
+import { requireApiBaseUrl } from './apiConfig';
 
 async function getAuthHeader() {
   if (!isFirebaseConfigured || !auth?.currentUser) {
@@ -31,15 +26,17 @@ async function parseJsonOrThrow(res, fallback) {
 }
 
 export async function fetchClassTeacherAssignments() {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/admin/class-teachers`, { headers });
+  const res = await fetch(`${apiBase}/api/admin/class-teachers`, { headers });
   const data = await parseJsonOrThrow(res, 'Could not load class-teacher assignments.');
   return data.assignments || [];
 }
 
 export async function createClassTeacherAssignment(payload) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/admin/class-teachers`, {
+  const res = await fetch(`${apiBase}/api/admin/class-teachers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(payload),
@@ -48,8 +45,9 @@ export async function createClassTeacherAssignment(payload) {
 }
 
 export async function updateClassTeacherAssignment(id, payload) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/admin/class-teachers/${encodeURIComponent(id)}`, {
+  const res = await fetch(`${apiBase}/api/admin/class-teachers/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(payload),
@@ -58,8 +56,9 @@ export async function updateClassTeacherAssignment(id, payload) {
 }
 
 export async function deleteClassTeacherAssignment(id) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/admin/class-teachers/${encodeURIComponent(id)}`, {
+  const res = await fetch(`${apiBase}/api/admin/class-teachers/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers,
   });
@@ -67,7 +66,8 @@ export async function deleteClassTeacherAssignment(id) {
 }
 
 export async function fetchMyAssignedClass() {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/teacher/my-class`, { headers });
+  const res = await fetch(`${apiBase}/api/teacher/my-class`, { headers });
   return parseJsonOrThrow(res, 'Could not load assigned class data.');
 }

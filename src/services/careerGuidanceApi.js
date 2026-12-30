@@ -1,23 +1,21 @@
-const API_BASE = (import.meta.env.VITE_ANALYZER_API_URL || 'http://localhost:8000').replace(
-  /\/+$/,
-  ''
-);
+import { API_BASE_URL, requireApiBaseUrl } from './apiConfig';
 
 export function getCareerApiUrl() {
-  return API_BASE;
+  return API_BASE_URL;
 }
 
 export async function requestCareerGuidance(profile) {
+  const apiBase = requireApiBaseUrl();
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/career-guidance`, {
+    res = await fetch(`${apiBase}/api/career-guidance`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(profile),
     });
   } catch {
     throw new Error(
-      `Cannot reach the Career Guidance backend at ${API_BASE}. Please start the FastAPI server and try again.`
+      `Cannot reach the Career Guidance backend at ${apiBase}. Please start the FastAPI server and try again.`
     );
   }
 
@@ -37,16 +35,17 @@ export async function requestCareerGuidance(profile) {
 }
 
 export async function downloadCareerPlanPdf(plan) {
+  const apiBase = requireApiBaseUrl();
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/career-guidance/report`, {
+    res = await fetch(`${apiBase}/api/career-guidance/report`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(plan),
     });
   } catch {
     throw new Error(
-      `Cannot reach the backend at ${API_BASE} to generate your PDF career plan.`
+      `Cannot reach the backend at ${apiBase} to generate your PDF career plan.`
     );
   }
 

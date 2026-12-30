@@ -1,10 +1,5 @@
 import { auth, isFirebaseConfigured } from '../firebase/config';
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_ANALYZER_API_URL ||
-  'http://localhost:8000'
-).replace(/\/+$/, '');
+import { requireApiBaseUrl } from './apiConfig';
 
 async function getAdminAuthHeader() {
   if (!isFirebaseConfigured || !auth?.currentUser) {
@@ -31,39 +26,42 @@ async function handleResponse(res, fallbackMsg) {
 }
 
 export async function fetchManagedUsers(role) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAdminAuthHeader();
   const query = role ? `?role=${encodeURIComponent(role)}` : '';
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/admin/users${query}`, { headers });
+    res = await fetch(`${apiBase}/api/admin/users${query}`, { headers });
   } catch {
-    throw new Error(`Unable to reach backend server at ${API_BASE}.`);
+    throw new Error(`Unable to reach backend server at ${apiBase}.`);
   }
   const data = await handleResponse(res, 'Could not load user accounts.');
   return data.users || [];
 }
 
 export async function suspendUserAccount(uid, payload) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAdminAuthHeader();
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/admin/users/${encodeURIComponent(uid)}/suspend`, {
+    res = await fetch(`${apiBase}/api/admin/users/${encodeURIComponent(uid)}/suspend`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(payload),
     });
   } catch {
-    throw new Error(`Unable to reach backend server at ${API_BASE}.`);
+    throw new Error(`Unable to reach backend server at ${apiBase}.`);
   }
   return handleResponse(res, 'Could not suspend user account.');
 }
 
 export async function extendUserSuspension(uid, payload) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAdminAuthHeader();
   let res;
   try {
     res = await fetch(
-      `${API_BASE}/api/admin/users/${encodeURIComponent(uid)}/suspension/extend`,
+      `${apiBase}/api/admin/users/${encodeURIComponent(uid)}/suspension/extend`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', ...headers },
@@ -71,17 +69,18 @@ export async function extendUserSuspension(uid, payload) {
       }
     );
   } catch {
-    throw new Error(`Unable to reach backend server at ${API_BASE}.`);
+    throw new Error(`Unable to reach backend server at ${apiBase}.`);
   }
   return handleResponse(res, 'Could not extend suspension.');
 }
 
 export async function liftUserSuspension(uid, payload = {}) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAdminAuthHeader();
   let res;
   try {
     res = await fetch(
-      `${API_BASE}/api/admin/users/${encodeURIComponent(uid)}/suspension/lift`,
+      `${apiBase}/api/admin/users/${encodeURIComponent(uid)}/suspension/lift`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
@@ -89,7 +88,7 @@ export async function liftUserSuspension(uid, payload = {}) {
       }
     );
   } catch {
-    throw new Error(`Unable to reach backend server at ${API_BASE}.`);
+    throw new Error(`Unable to reach backend server at ${apiBase}.`);
   }
   return handleResponse(res, 'Could not lift suspension.');
 }

@@ -1,10 +1,5 @@
 import { auth, isFirebaseConfigured } from '../firebase/config';
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_ANALYZER_API_URL ||
-  'http://localhost:8000'
-).replace(/\/+$/, '');
+import { requireApiBaseUrl } from './apiConfig';
 
 async function getAuthHeader() {
   if (!isFirebaseConfigured || !auth?.currentUser) {
@@ -31,15 +26,17 @@ async function parseJsonOrThrow(res, fallback) {
 }
 
 export async function fetchAllStudents() {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/admin/students`, { headers });
+  const res = await fetch(`${apiBase}/api/admin/students`, { headers });
   const data = await parseJsonOrThrow(res, 'Could not load student profiles.');
   return data.students || [];
 }
 
 export async function adminUpdateStudentProfile(uid, payload) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/admin/students/${encodeURIComponent(uid)}`, {
+  const res = await fetch(`${apiBase}/api/admin/students/${encodeURIComponent(uid)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(payload),
@@ -48,14 +45,16 @@ export async function adminUpdateStudentProfile(uid, payload) {
 }
 
 export async function fetchTeacherStudents() {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/teacher/students`, { headers });
+  const res = await fetch(`${apiBase}/api/teacher/students`, { headers });
   return parseJsonOrThrow(res, 'Could not load assigned-class students.');
 }
 
 export async function teacherUpdateStudentProfile(uid, payload) {
+  const apiBase = requireApiBaseUrl();
   const headers = await getAuthHeader();
-  const res = await fetch(`${API_BASE}/api/teacher/students/${encodeURIComponent(uid)}`, {
+  const res = await fetch(`${apiBase}/api/teacher/students/${encodeURIComponent(uid)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(payload),

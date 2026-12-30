@@ -1,0 +1,24 @@
+# Render Blueprint for SYNORAPULSE 360 FastAPI Backend (Free Web Service)
+services:
+  - type: web
+    name: synorapulse-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: ALLOWED_ORIGINS
+        value: https://synorapulse-360.web.app,https://synorapulse-360.firebaseapp.com,http://localhost:5173
+      - key: FIREBASE_PROJECT_ID
+        value: synorapulse-360
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

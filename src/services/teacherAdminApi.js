@@ -1,11 +1,6 @@
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../firebase/config';
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_ANALYZER_API_URL ||
-  'http://localhost:8000'
-).replace(/\/+$/, '');
+import { requireApiBaseUrl } from './apiConfig';
 
 async function getAdminAuthHeader() {
   if (!isFirebaseConfigured || !auth?.currentUser) {
@@ -16,11 +11,12 @@ async function getAdminAuthHeader() {
 }
 
 export async function createTeacherAccount(payload) {
+  const apiBase = requireApiBaseUrl();
   const authHeader = await getAdminAuthHeader();
 
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/admin/teachers`, {
+    res = await fetch(`${apiBase}/api/admin/teachers`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -30,7 +26,7 @@ export async function createTeacherAccount(payload) {
     });
   } catch {
     throw new Error(
-      `Unable to reach the backend server at ${API_BASE}. Please make sure the FastAPI server is running and try again.`
+      `Unable to reach the backend server at ${apiBase}. Please make sure the FastAPI server is running and try again.`
     );
   }
 
@@ -56,11 +52,12 @@ export async function createTeacherAccount(payload) {
 }
 
 export async function updateTeacherAccount(teacherUid, payload) {
+  const apiBase = requireApiBaseUrl();
   const authHeader = await getAdminAuthHeader();
 
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/admin/teachers/${encodeURIComponent(teacherUid)}`, {
+    res = await fetch(`${apiBase}/api/admin/teachers/${encodeURIComponent(teacherUid)}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -70,7 +67,7 @@ export async function updateTeacherAccount(teacherUid, payload) {
     });
   } catch {
     throw new Error(
-      `Unable to reach the backend server at ${API_BASE}. Please make sure the FastAPI server is running and try again.`
+      `Unable to reach the backend server at ${apiBase}. Please make sure the FastAPI server is running and try again.`
     );
   }
 

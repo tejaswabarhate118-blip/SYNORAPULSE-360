@@ -1,27 +1,20 @@
-const DEFAULT_API_BASE = (
-  import.meta.env.VITE_ANALYZER_API_URL ||
-  import.meta.env.VITE_API_URL ||
-  'http://127.0.0.1:8000'
-).replace(/\/+$/, '');
+import { API_BASE_URL, getApiCandidateUrls, getApiConfigErrorMessage, requireApiBaseUrl } from './apiConfig';
 
-let activeApiBase = DEFAULT_API_BASE;
-
-function getCandidateUrls() {
-  const candidates = [activeApiBase, DEFAULT_API_BASE];
-  if (DEFAULT_API_BASE.includes('localhost')) {
-    candidates.push(DEFAULT_API_BASE.replace('localhost', '127.0.0.1'));
-  } else if (DEFAULT_API_BASE.includes('127.0.0.1')) {
-    candidates.push(DEFAULT_API_BASE.replace('127.0.0.1', 'localhost'));
-  }
-  return Array.from(new Set(candidates));
-}
+let activeApiBase = API_BASE_URL;
 
 export function getPyqAnalyzerApiUrl() {
   return activeApiBase;
 }
 
 export async function checkPyqAnalyzerHealth(timeoutMs = 6000) {
-  for (const base of getCandidateUrls()) {
+  if (!API_BASE_URL) {
+    return {
+      online: false,
+      ocrAvailable: false,
+      error: getApiConfigErrorMessage(),
+    };
+  }
+  for (const base of getApiCandidateUrls(activeApiBase || API_BASE_URL)) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -47,6 +40,12 @@ export async function checkPyqAnalyzerHealth(timeoutMs = 6000) {
 }
 
 export function analyzePapers({ files, years, similarityThreshold = 0.42, onProgress }) {
+  let apiBase;
+  try {
+    apiBase = activeApiBase || requireApiBaseUrl();
+  } catch (err) {
+    return Promise.reject(err);
+  }
   return new Promise((resolve, reject) => {
     const formData = new FormData();
     files.forEach((file) => formData.append('files', file));
@@ -54,7 +53,7 @@ export function analyzePapers({ files, years, similarityThreshold = 0.42, onProg
     formData.append('similarity_threshold', String(similarityThreshold));
 
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${activeApiBase}/api/analyze-papers`);
+    xhr.open('POST', `${apiBase}/api/analyze-papers`);
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && typeof onProgress === 'function') {
@@ -78,7 +77,7 @@ export function analyzePapers({ files, years, similarityThreshold = 0.42, onProg
     xhr.onerror = () => {
       reject(
         new Error(
-          `Cannot reach the Smart PYQ Analyzer backend at ${activeApiBase}. Make sure the FastAPI server is running.`
+          `Cannot reach the Smart PYQ Analyzer backend at ${apiBase}. Make sure the FastAPI server is running.`
         )
       );
     };
@@ -88,16 +87,17 @@ export function analyzePapers({ files, years, similarityThreshold = 0.42, onProg
 }
 
 export async function downloadAnalysisReport(analysis) {
+  const apiBase = activeApiBase || requireApiBaseUrl();
   let res;
   try {
-    res = await fetch(`${activeApiBase}/api/generate-report`, {
+    res = await fetch(`${apiBase}/api/generate-report`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(analysis),
     });
   } catch {
     throw new Error(
-      `Cannot reach the Smart PYQ Analyzer backend at ${activeApiBase} to generate the PDF report.`
+      `Cannot reach the Smart PYQ Analyzer backend at ${apiBase} to generate the PDF report.`
     );
   }
 

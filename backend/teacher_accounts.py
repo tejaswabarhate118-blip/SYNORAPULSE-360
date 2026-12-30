@@ -135,6 +135,19 @@ def _init_firebase_admin():
             elif cred_path and os.path.isfile(cred_path):
                 cred = credentials.Certificate(cred_path)
                 firebase_admin.initialize_app(cred)
+            elif (
+                os.getenv("K_SERVICE")
+                or os.getenv("GOOGLE_CLOUD_PROJECT")
+                or os.getenv("USE_FIREBASE_ADC", "").lower() == "true"
+            ):
+                # Automatically use Cloud Run / GCP Application Default Credentials (no key file needed)
+                project_id = (
+                    os.getenv("FIREBASE_PROJECT_ID")
+                    or os.getenv("GOOGLE_CLOUD_PROJECT")
+                    or None
+                )
+                options = {"projectId": project_id} if project_id else None
+                firebase_admin.initialize_app(credentials.ApplicationDefault(), options=options)
             else:
                 raise HTTPException(
                     status_code=503,
